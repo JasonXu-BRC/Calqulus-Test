@@ -1,0 +1,576 @@
+############
+## EVENTS ##
+############
+
+- event: BOF
+  steps:
+    - import: [0]
+
+- event: EOF
+  steps:
+    - subtract: [$length, 1]
+
+# Bilateral and left ---
+
+# Takeoff
+- event: TakeOff_L_kinematics
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - max: PelvisCGPos_vel.z
+      frames: true
+    - add: [$prev, 3]
+
+- event: TakeOff_L_prio2
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(TakeOff_L_ML)
+      then: TakeOff_L_ML
+      else: TakeOff_L_kinematics
+
+- event: TakeOff_L_prio
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(LOFF_force)
+      then: LOFF_force@1
+      else: TakeOff_L_prio2
+
+- event: TakeOff_L
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(TakeOff_L_prio)
+      then: TakeOff_L_prio
+      else: TakeOff_L_kinematics
+
+# TouchDown
+- event: TouchDown_L_kinematics
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - eventMask: [PelvisCGPos_vel.z,BOF, TakeOff_L]
+    - min:
+      frames: true
+    - subtract: [$prev, 4]
+    # Ensure that the frame is not negative
+    - concatenate: [$prev, 0]
+    - max: $prev
+
+- event: TouchDown_L_kinetics
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(LON_force)
+      then: LON_force@1
+      else: TouchDown_L_kinematics
+
+- event: TouchDown_L_prio2
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(UltimateTakeOff_L_ML)
+      then: UltimateTakeOff_L_ML
+      else: TouchDown_L_kinematics
+
+- event: TouchDown_L_prio
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(LON_force)
+      then: TouchDown_L_kinetics
+      else: TouchDown_L_prio2
+
+- event: TouchDown_L
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(TouchDown_L_prio)
+      then: TouchDown_L_prio
+      else: TouchDown_L_kinematics
+
+# Landing
+- event: Landing_L_kinematics
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - eventMask: [PelvisCGPos_vel.z, TakeOff_L, EOF]
+    - min:
+      frames: true
+    - subtract: [$prev, 4]
+
+- event: Landing_L_kinetics
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(LON_force)
+      then: LON_force@2
+      else: Landing_L_kinematics
+
+- event: Landing_L_prio2
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(Landing_L_ML)
+      then: Landing_L_ML
+      else: Landing_L_kinematics
+
+- event: Landing_L_prio
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(LON_force)
+      then: Landing_L_kinetics
+      else: Landing_L_prio2
+
+- event: Landing_L
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - if: exists(Landing_L_prio)
+      then: Landing_L_prio
+      else: Landing_L_kinematics
+
+- event: TakeOff
+  displayName: Take-off
+  description: Instant the foot leaves the ground
+  summaryTarget: true
+  where:
+    name: DJ_[LB]*
+  steps:
+    - import: TakeOff_L
+
+- event: TouchDown
+  displayName: Touchdown
+  description: Instant of initial ground contact
+  summaryTarget: true
+  where:
+    name: DJ_[LB]*
+  steps:
+    - import: TouchDown_L
+
+- event: Landing
+  displayName: Landing
+  description: Instant of landing after flight
+  summaryTarget: true
+  where:
+    name: DJ_[LB]*
+  steps:
+    - import: Landing_L
+
+# Following events are needed for compatibility with force data event detection
+- event: LON
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - import: TouchDown_L
+
+- event: LOFF
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - import: TakeOff_L
+
+- event: LON
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - import: Landing_L
+
+# Bilateral and right ---
+
+# TakeOff
+- event: TakeOff_R_kinematics
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - max: PelvisCGPos_vel.z
+      frames: true
+    - add: [$prev, 3]
+
+- event: TakeOff_R_prio2
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(TakeOff_R_ML)
+      then: TakeOff_R_ML
+      else: TakeOff_R_kinematics
+
+- event: TakeOff_R_prio
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(ROFF_force)
+      then: ROFF_force@1
+      else: TakeOff_R_prio2
+
+- event: TakeOff_R
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(TakeOff_R_prio)
+      then: TakeOff_R_prio
+      else: TakeOff_R_kinematics
+
+# TouchDown
+- event: TouchDown_R_kinematics
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - eventMask: [PelvisCGPos_vel.z, BOF, TakeOff_R]
+    - min:
+      frames: true
+    - subtract: [$prev, 4]
+    # Ensure that the frame is not negative
+    - concatenate: [$prev, 0]
+    - max: $prev
+
+- event: TouchDown_R_kinetics
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(RON_force)
+      then: RON_force@1
+      else: TouchDown_R_kinematics
+
+- event: TouchDown_R_prio2
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(UltimateTakeOff_R_ML)
+      then: UltimateTakeOff_R_ML
+      else: TouchDown_R_kinematics
+
+- event: TouchDown_R_prio
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(RON_force)
+      then: TouchDown_R_kinetics
+      else: TouchDown_R_prio2
+
+- event: TouchDown_R
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(TouchDown_R_prio)
+      then: TouchDown_R_prio
+      else: TouchDown_R_kinematics
+
+# Landing
+- event: Landing_R_kinematics
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - eventMask: [PelvisCGPos_vel.z,TakeOff_R, EOF]
+    - min:
+      frames: true
+    - subtract: [$prev, 4]
+
+- event: Landing_R_kinetics
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(RON_force)
+      then: RON_force@2
+      else: Landing_R_kinematics
+
+- event: Landing_R_prio2
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(Landing_R_ML)
+      then: Landing_R_ML
+      else: Landing_R_kinematics
+
+- event: Landing_R_prio
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(RON_force)
+      then: Landing_R_kinetics
+      else: Landing_R_prio2
+
+- event: Landing_R
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - if: exists(Landing_R_prio)
+      then: Landing_R_prio
+      else: Landing_R_kinematics
+
+- event: TakeOff
+  displayName: Take-off
+  description: Instant the foot leaves the ground
+  summaryTarget: true
+  where:
+    name: DJ_[RB]*
+  steps:
+    - import: TakeOff_R
+
+- event: TouchDown
+  displayName: Touchdown
+  description: Instant of initial ground contact
+  summaryTarget: true
+  where:
+    name: DJ_[RB]*
+  steps:
+    - import: TouchDown_R
+
+- event: Landing
+  displayName: Landing
+  description: Instant of landing after flight
+  summaryTarget: true
+  where:
+    name: DJ_[RB]*
+  steps:
+    - import: Landing_R
+
+- event: TakeOff_zero # used for jump height
+  set: total
+  where:
+    name: DJ_B*
+    force: both
+  steps:
+    - threshold: Total GRF.z
+      value: 0.01
+      direction: down
+    - eventMask: [$prev, TouchDown, Landing]
+      keep: -1
+
+- event: TakeOff_zero # used for jump height
+  set: left
+  where:
+    name: DJ_L*
+    force: left
+  steps:
+    - threshold: Left GRF.z
+      value: 0.01
+      direction: down
+    - eventMask: [$prev, TouchDown_L, Landing_L]
+      keep: -1
+
+- event: TakeOff_zero # used for jump height
+  set: right
+  where:
+    name: DJ_R*
+    force: right
+  steps:
+    - threshold: Right GRF.z
+      value: 0.01
+      direction: down
+    - eventMask: [$prev, TouchDown_R, Landing_R]
+      keep: -1
+
+# Following events are needed for compatibility with force data event detection
+- event: RON
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - import: TouchDown_R
+
+- event: ROFF
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - import: TakeOff_R
+
+- event: RON
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - import: Landing_R
+
+- event: Pelvis_lowest
+  steps:
+    - import: Hips_model.z
+    - eventMask: [$prev, TouchDown, TakeOff]
+    - min:
+      frames: true
+
+- event: COM_MIN # we do not have body COM so we use pelvis COM instead
+  displayName: Lowest pelvis
+  description: Instant of lowest pelvis position
+  summaryTarget: true
+  steps:
+    - import: Hips_model.z
+    - eventMask: [$prev, TouchDown, TakeOff]
+    - min:
+      frames: true
+
+# Landing end 
+# Place Landing_end at EOF if Landing_end cannot be created because there is no descending zero crossing of PelvisCGPos_vel after landing.
+- event: Landing_end_temp
+  steps:
+    - threshold: PelvisCGPos_vel.z
+      value: 0
+      direction: down
+    - eventMask: [$prev, Landing, EOF]
+      keep: 1
+
+- event: EOF-1
+  steps:
+    - subtract: [$length,2]
+
+- event: Landing_end
+  summaryTarget: false
+  steps:
+    - if: "!empty(Landing_end_temp)"
+      then: Landing_end_temp
+      else: EOF-1
+    
+- event: Eccentric_end
+  summaryTarget: false
+  steps:
+    - threshold: PelvisCGPos_vel.z
+      value: 0
+      direction: up
+    - eventMask: [$prev, TouchDown, TakeOff]
+
+- event: TouchDown_100ms
+  steps:
+    - multiply: [0.1, $framerate]
+      output: myShift
+    - add: [TouchDown, myShift]
+
+# Time to stabilization
+# time from Landing to 2 seconds within 5% of BW in seconds 
+- event: Stabilization_last_peak_above_5pct
+  where:
+    name: DJ_B*
+    force: both
+  steps:
+    - peakFinder: Total GRF.z
+      height: 1.05
+    - eventMask: [$prev, Landing, EOF]
+      keep: -1
+
+- event: Stabilization_last_peak_below_5pct
+  where:
+    name: DJ_B*
+    force: both
+  steps:
+    - negate: Total GRF.z
+    - peakFinder: $prev
+      height: -0.95
+    - eventMask: [$prev, Landing, EOF]
+      keep: -1
+
+- event: Stabilization_end
+  where:
+    name: DJ_B*
+    force: both
+  steps:
+    - threshold: Total GRF.z
+      value: 0.95
+      direction: up
+    - eventMask: [$prev, Stabilization_last_peak_below_5pct, EOF]
+      output: going_up
+    - threshold: Total GRF.z
+      value: 1.05
+      direction: down
+    - eventMask: [$prev, Stabilization_last_peak_above_5pct, EOF]
+      output: going_gown
+
+    - if: Stabilization_last_peak_below_5pct > Stabilization_last_peak_above_5pct
+      then: going_up
+      else: going_gown
+
+# unified event names for web
+- event: LeftPlotStart
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - import: TouchDown_L
+
+- event: RightPlotStart
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - import: TouchDown_R
+
+- event: LeftPlotEnd
+  where:
+    name: DJ_[LB]*
+  set: left
+  steps:
+    - import: TakeOff_L
+
+- event: RightPlotEnd
+  where:
+    name: DJ_[RB]*
+  set: right
+  steps:
+    - import: TakeOff_R
+
+#############
+## Phases ##
+#############
+
+- phase: Eccentric
+  summaryTarget: true
+  description: "Time from TouchDown till the lowest position of pelvis"
+  start: TouchDown
+  end: Eccentric_end
+
+- phase: Concentric
+  summaryTarget: true
+  description: "Time from the lowest position of pelvis to take-off"
+  start: Eccentric_end
+  end: TakeOff
+
+- phase: Flight
+  summaryTarget: true
+  description: "Time from take-off till landing"
+  start: TakeOff
+  end: Landing
+
+- phase: PostFlight
+  summaryTarget: true
+  displayName: Post-flight
+  description: "Time from the landing till end of measurement"
+  start: Landing
+  end: Landing_end
+
+- phase: Propulsion
+  summaryTarget: true
+  start: TouchDown
+  end: TakeOff
+

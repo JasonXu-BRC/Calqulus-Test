@@ -1,0 +1,731 @@
+- template: constants.calqulus.yaml
+
+############
+## SERIES ##
+############
+
+# Parameters needed for kinematics event detection in FA
+- parameter: PelvisCGPos_vel
+  displayName: Pelvis velocity
+  summarize: true
+  steps:
+    - vector: [Hips_model.x, Hips_model.y, Hips_model.z]
+      space: VirtualLab
+    - convert:
+      from: mm
+      to: m
+      export: PelvisCGPos
+    - velocity:
+
+- parameter: LFT_DistEndAcc
+  set: left
+  steps:
+    - vector: [LeftToeBase_model.x, LeftToeBase_model.y, LeftToeBase_model.z]
+      space: VirtualLab
+    - convert:
+      from: mm
+      to: m
+    - lowpass:
+      extrapolate: 100
+      cutoff: 9
+      export: LFT_DistEndPos
+    - velocity:
+    # - lowpass:
+    #   extrapolate: 100
+    #   cutoff: 16
+      export: LFT_DistEndVel
+    - velocity:
+
+- parameter: RFT_DistEndAcc
+  set: right
+  steps:
+    - vector: [RightToeBase_model.x, RightToeBase_model.y, RightToeBase_model.z]
+      space: VirtualLab
+    - convert:
+      from: mm
+      to: m
+    - lowpass:
+      extrapolate: 100
+      cutoff: 9
+      export: RFT_DistEndPos
+    - velocity:
+    # - lowpass:
+    #   extrapolate: 100
+    #   cutoff: 16
+      export: RFT_DistEndVel
+    - velocity:
+
+# ####
+# Timeseries used in all FA tasks and in Running, Cycling and Generic
+# ####
+
+# ----
+# Kinematics ---
+# ----
+- parameter: KinematicsLowpassCutoffFq
+  steps:
+    - import: [15]
+
+- parameter: KinematicsLowpassExtrapolate
+  steps:
+    - import: [50]
+
+# --- Pelvis ---
+
+- parameter: Left Pelvic Angles
+  set: left
+  summarize: true
+  steps:
+    - jointAngle: Hips_model
+      rotationOrder: ZYX
+      space: VirtualLab
+    - multiply: [$prev, [-1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Pelvic Angles
+  set: right
+  summarize: true
+  steps:
+    - jointAngle: Hips_model
+      rotationOrder: ZYX
+      space: VirtualLab
+    - multiply: [$prev, [-1, -1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Hips ---
+
+- parameter: Left Hip Angles
+  set: left
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, PostFlight, LeftPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [Hips_model, LeftUpLeg_model]
+    - multiply: [$prev, [1, -1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Hip Angles
+  set: right
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, PostFlight, RightPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [Hips_model, RightUpLeg_model]
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Knee ---
+
+- parameter: Left Knee Angles
+  set: left
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, PostFlight, LeftPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [LeftUpLeg_model, LeftLeg_model]
+    - multiply: [$prev, [-1, -1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Knee Angles
+  set: right
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, PostFlight, RightPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [RightUpLeg_model, RightLeg_model]
+    - multiply: [$prev, [-1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Ankle ---
+
+- parameter: Left Ankle Angles
+  set: left
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, LeftPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [LeftLeg_model, LeftFoot_model]
+      output: foot_vector
+    - jointAngle: [LeftLeg_model, LeftFoot_model_hindfoot]
+    - vector: [foot_vector.x, $prev.y, foot_vector.z]
+      output: hindfoot_vector
+
+    - if: exists(LeftHindfoot)
+      then: hindfoot_vector
+      else: foot_vector
+
+    - multiply: [$prev, [1, -1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate 
+
+- parameter: Right Ankle Angles
+  set: right
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, RightPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [RightLeg_model, RightFoot_model]
+      output: foot_vector
+    - jointAngle: [RightLeg_model, RightFoot_model_hindfoot]
+    - vector: [foot_vector.x, $prev.y, foot_vector.z]
+      output: hindfoot_vector
+
+    - if: exists(RightHindfoot)
+      then: hindfoot_vector
+      else: foot_vector
+
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate 
+
+- parameter: Left Foot Progression
+  set: left
+  summarize: true
+  steps:
+    - jointAngle: LeftFoot_model
+      space: VirtualLab
+    - multiply: [$prev, [1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Foot Progression
+  set: right
+  summarize: true
+  steps:
+    - jointAngle: RightFoot_model
+      space: VirtualLab
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Left Foot Pitch Angles
+  set: left
+  summarize: true
+  steps:
+    - jointAngle: LeftFoot_model
+      space: VirtualLab
+    - multiply: [$prev, [1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Foot Pitch Angles
+  set: right
+  summarize: true
+  steps:
+    - jointAngle: RightFoot_model
+      space: VirtualLab
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Upper body ---
+
+# Thorax
+- parameter: Left Thorax_Lab Angles
+  set: left
+  summarize: true
+  steps:
+    - jointAngle: Spine2_model
+      space: VirtualLab
+    - multiply: [$prev, [-1,1,-1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Thorax_Lab Angles
+  set: right
+  summarize: true
+  steps:
+    - jointAngle: Spine2_model
+      space: VirtualLab
+    - multiply: [$prev, [-1,-1,1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Left Thorax Angles
+  set: left
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, LeftPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [Hips_model, Spine2_model]
+    - multiply: [$prev, [-1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Thorax Angles
+  set: right
+  summarize:
+    defaultTargets: true
+    include: [Plot, Propulsion, RightPlot, Loading, SquatCycle, TouchDown, Max_knee_flex, TakeOff, END_WA, COM_MIN]
+  steps:
+    - jointAngle: [Hips_model, Spine2_model]
+    - multiply: [$prev, [-1, -1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# Shoulder girdles
+- parameter: Left Shoulder Girdle Angles
+  set: left
+  summarize: true
+  steps:
+    - angle: [Spine2_model, LeftShoulder_model]
+      unwrap: true
+      rotationOrder: XYZ 
+    - multiply: [$prev, [1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Shoulder Girdle Angles
+  set: right
+  summarize: true
+  steps:
+    - angle: [Spine2_model, RightShoulder_model]
+      unwrap: true
+      rotationOrder: XYZ
+    - multiply: [$prev, [1, -1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate      
+
+# Shoulders
+- parameter: Left Shoulder Angles
+  set: left
+  summarize: true
+  steps:
+    - angle: [Spine2_model, LeftArm_model]
+      unwrap: true
+      rotationOrder: YXZ #based on Vandana,P. at al. Comparison of Glenohumeral Motion Using Different Rotation Sequences, J Biomech. 2011 Feb 24; 44(4): 700–705. 
+    - multiply: [$prev, [1, -1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Shoulder Angles
+  set: right
+  summarize: true
+  steps:
+    - angle: [Spine2_model, RightArm_model]
+      unwrap: true
+      rotationOrder: YXZ
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Left Shoulder Ang Vel
+  set: left
+  summarize: true
+  steps:
+    - angularVelocity: [LeftShoulder_model, LeftArm_model, LeftShoulder_model, LeftArm_model]
+
+- parameter: Right Shoulder Ang Vel
+  set: right
+  summarize: true
+  steps:
+    - angularVelocity: [RightShoulder_model, RightArm_model, RightShoulder_model, RightArm_model]
+
+# --- Arms ---
+
+- parameter: Left Elbow Angles
+  set: left
+  summarize: true
+  steps:
+    - angle: [LeftArm_model, LeftForeArm_model]
+      unwrap: true
+    - multiply: [$prev, [1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Elbow Angles
+  set: right
+  summarize: true
+  steps:
+    - angle: [RightArm_model, RightForeArm_model]
+      unwrap: true
+    - multiply: [$prev, [1, 1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Wrist ---
+
+- parameter: Left Wrist Angles
+  set: left
+  summarize: true
+  steps:
+    - angle: [LeftForeArm_model, LeftHand_model]
+    - multiply: [$prev, [1, -1, 1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+- parameter: Right Wrist Angles
+  set: right
+  summarize: true
+  steps:
+    - angle: [RightForeArm_model, RightHand_model]
+    - multiply: [$prev, [1, 1, -1]]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+
+# --- Head ---
+
+- parameter: Head Angles
+  summarize: true
+  steps:
+    - angle: [Head_model, Spine2_model]
+    - lowpass:
+      cutoff: KinematicsLowpassCutoffFq
+      extrapolate: KinematicsLowpassExtrapolate
+    - multiply: [$prev, [1, -1, -1]] # in cycling we use this convention
+
+# COM distance to knee and ankle
+# for now using pelvis COM instead of body COM
+- parameter: Left_Knee_COM_distance
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftLeg_model.x, LeftLeg_model.y, LeftLeg_model.z]
+      space: VirtualLab
+      output: knee
+    - vector: [Hips_model.x, Hips_model.y, Hips_model.z]
+      space: VirtualLab
+      output: pelvis
+    - subtract: [pelvis, knee]
+    - convert: 
+      from: mm
+      to: m
+
+- parameter: Right_Knee_COM_distance
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightLeg_model.x, RightLeg_model.y, RightLeg_model.z]
+      space: VirtualLab
+      output: knee
+    - vector: [Hips_model.x, Hips_model.y, Hips_model.z]
+      space: VirtualLab
+      output: pelvis
+    - subtract: [pelvis, knee]
+    - convert: 
+      from: mm
+      to: m
+    - multiply: [$prev,[-1,1,1]] #Invert right signal to make lateral movement positive
+
+- parameter: Left_Ankle_COM_distance
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftFoot_model.x, LeftFoot_model.y, LeftFoot_model.z]
+      space: VirtualLab
+      output: foot
+    - vector: [Hips_model.x, Hips_model.y, Hips_model.z]
+      space: VirtualLab
+      output: pelvis
+    - subtract: [pelvis, foot]
+    - convert: 
+      from: mm
+      to: m
+
+- parameter: Right_Ankle_COM_distance
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightFoot_model.x, RightFoot_model.y, RightFoot_model.z]
+      space: VirtualLab
+      output: foot
+    - vector: [Hips_model.x, Hips_model.y, Hips_model.z]
+      space: VirtualLab
+      output: pelvis
+    - subtract: [pelvis, foot]
+    - convert: 
+      from: mm
+      to: m
+    - multiply: [$prev,[-1,1,1]] #Invert right signal to make lateral movement positive
+
+# ----
+# Kinetics
+# ----
+- parameter: BodyWeightNewton
+  steps:
+    - multiply: [$bodyMass, $g]
+
+# Dummy value to skip kinetics calculation
+# For CMJ_B/DJ_B (bilateral): skip kinetics unless BOTH force plates exist
+- parameter: skip_kinetics_calculation
+  where:
+    name: ^(CMJ_B|DJ_B)*
+  steps:
+    - if: (exists(ForcePlate1) && exists(ForcePlate2))
+      then: [0]
+      else: [1]
+
+# For all other measurements (including CMJ_L, CMJ_R, DJ_L, DJ_R): don't skip kinetics
+- parameter: skip_kinetics_calculation
+  where:
+    name: ^(?!(CMJ_B|DJ_B))*
+  steps:
+    - import: [0]
+
+# Left
+- parameter: Left GRF
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - import: LeftFootContact => foot
+    - vector: [foot.fx, foot.fy, foot.fz]
+      space: VirtualLab
+    - divide: [$prev, BodyWeightNewton]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Hip Moment
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftHip.mx, LeftHip.my, LeftHip.mz]
+    - divide: [$prev, $bodyMass]
+    - multiply: [$prev,[-1,1,1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Hip Power
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftHip.p, LeftHip.p, LeftHip.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Knee Moment
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftKnee.mx, LeftKnee.my, LeftKnee.mz]
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Knee Power
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftKnee.p, LeftKnee.p, LeftKnee.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Ankle Moment
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftAnkle.mx, LeftAnkle.my, LeftAnkle.mz]
+    - divide: [$prev, $bodyMass]
+    - multiply: [$prev,[-1,1,1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left Ankle Power
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - vector: [LeftAnkle.p, LeftAnkle.p, LeftAnkle.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left_COP
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - import: LeftFootContact => foot
+    - vector: [foot.x, foot.y, foot.z]
+    - convert:
+      from: mm
+      to: m
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Left_COP_COM_distance
+  where:
+    force: left
+  set: left
+  summarize: true
+  steps:
+    - import: Left_COP
+      space: VirtualLab
+    - subtract: [PelvisCGPos, $prev]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+# Right
+- parameter: Right GRF
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - import: RightFootContact => foot
+    - vector: [foot.fx, foot.fy, foot.fz]
+      space: VirtualLab
+    - divide: [$prev, BodyWeightNewton]
+    - multiply: [$prev, [-1,1,1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Hip Moment
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightHip.mx, RightHip.my, RightHip.mz]
+    - divide: [$prev, $bodyMass]
+    - multiply: [$prev,[-1,-1,-1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Hip Power
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightHip.p, RightHip.p, RightHip.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Knee Moment
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightKnee.mx, RightKnee.my, RightKnee.mz]
+    - divide: [$prev, $bodyMass]
+    - multiply: [$prev,[1,-1,-1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Knee Power
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightKnee.p, RightKnee.p, RightKnee.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Ankle Moment
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightAnkle.mx, RightAnkle.my, RightAnkle.mz]
+    - divide: [$prev, $bodyMass]
+    - multiply: [$prev,[-1,-1,-1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right Ankle Power
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - vector: [RightAnkle.p, RightAnkle.p, RightAnkle.p] #for compatibility with V3D power requires components
+    - divide: [$prev, $bodyMass]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right_COP
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - import: RightFootContact => foot
+    - vector: [foot.x, foot.y, foot.z]
+    - convert:
+      from: mm
+      to: m
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
+- parameter: Right_COP_COM_distance
+  where:
+    force: right
+  set: right
+  summarize: true
+  steps:
+    - import: Right_COP
+      space: VirtualLab
+    - subtract: [PelvisCGPos, $prev]
+    - multiply: [$prev,[-1,1,1]]
+    - if: skip_kinetics_calculation == 0
+      then: $prev
+      else: [[]]
+
